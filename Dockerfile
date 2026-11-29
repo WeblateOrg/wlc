@@ -1,7 +1,7 @@
 # Copyright © Michal Čihař <michal@weblate.org>
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-FROM weblate/base:2026.48.0@sha256:3d10277a5778309d874f8315831bb19c825f2cf7ed114395c72401e1792acb3f
+FROM weblate/base:2026.49.0@sha256:0d2299fd3a61e939096161bef48e82ef086bb00bb60b48de5414279f5fdcf8e2
 
 LABEL name="wlc"
 LABEL maintainer="Michal Čihař <michal@weblate.org>"
