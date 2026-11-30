@@ -33,7 +33,7 @@ Canonical user documentation lives in `WeblateOrg/weblate`: `docs/wlc.rst` cover
 
 ## Commit & Pull Request Guidelines
 
-Always use Conventional Commits, e.g. `fix: avoid ...`, `docs: clarify ...`, or `chore(deps): update ...`. Include a concise commit body describing the motivation. For resolved GitHub issues, add a `Fixes #123` clause. For HackerOne reports, use the full URL, for example `Fixes https://hackerone.com/reports/123456`. Keep changes focused. PRs should link issues, include tests and documentation, and pass tests, type checks, and hooks. Include before/after output for CLI changes.
+Always use Conventional Commits, e.g. `fix: avoid ...`, `docs: clarify ...`, or `chore(deps): update ...`. Include a concise commit body describing the motivation. For resolved issues, add a `Fixes #123` clause. Keep changes focused. PRs should link issues, include tests and documentation, and pass tests, type checks, and hooks. Include before/after output for CLI changes.
 
 ## Security & Configuration
 
