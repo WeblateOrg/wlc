@@ -73,7 +73,7 @@ def csv_starts_with_formula(value: str) -> bool:
             or char in CSV_IGNORABLE_CHARACTERS
         ):
             continue
-        return unicodedata.normalize("NFKC", char) in CSV_FORMULA_PREFIXES
+        return unicodedata.normalize("NFKC", char).startswith(CSV_FORMULA_PREFIXES)
     return False
 
 
