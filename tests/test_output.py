@@ -269,6 +269,8 @@ class TestTextOutput(OutputTestBase):
             0x200B,
             0x200E,
             0x200F,
+            0x2028,
+            0x2029,
             0x202A,
             0x202B,
             0x202C,
