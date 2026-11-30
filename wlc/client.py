@@ -594,7 +594,11 @@ class Weblate:  # ruff: ignore[too-many-public-methods]
         if not isinstance(data, dict) or not isinstance(data.get("url"), str):
             msg = "Server returned an invalid object response."
             raise WeblateException(msg)
-        return parser(weblate=self, **cast("JSONDict", data))
+        try:
+            return parser(weblate=self, **cast("JSONDict", data))
+        except TypeError as error:
+            msg = "Server returned an invalid object response."
+            raise WeblateException(msg) from error
 
     def get_object(self, path: str) -> WeblateObject:
         """
