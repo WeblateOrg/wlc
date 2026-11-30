@@ -479,11 +479,12 @@ class TestDownloadCreationModes(CLITestBase):
             destination.write_bytes(b"old content")
             destination.chmod(0o644)
             original_fdopen = os.fdopen
-            modes_during_write: list[int] = []
+            modes_during_flush: list[int] = []
 
             class ModeCheckingWriter:
                 def __init__(self, descriptor: int) -> None:
                     self.handle = original_fdopen(descriptor, "wb")
+                    self.pending = bytearray()
 
                 def __enter__(self) -> ModeCheckingWriter:  # ruff: ignore[non-self-return-type]
                     return self
@@ -491,16 +492,24 @@ class TestDownloadCreationModes(CLITestBase):
                 def __exit__(
                     self, exc_type: object, exc_value: object, traceback: object
                 ) -> None:
+                    if self.pending:
+                        self.flush()
                     self.handle.close()
 
                 def fileno(self) -> int:
                     return self.handle.fileno()
 
                 def write(self, data: bytes) -> int:
-                    modes_during_write.append(
+                    self.pending.extend(data)
+                    return len(data)
+
+                def flush(self) -> None:
+                    modes_during_flush.append(
                         stat.S_IMODE(os.fstat(self.handle.fileno()).st_mode)
                     )
-                    return self.handle.write(data)
+                    self.handle.write(self.pending)
+                    self.handle.flush()
+                    self.pending.clear()
 
             with patch(
                 "wlc.main.os.fdopen",
@@ -510,7 +519,7 @@ class TestDownloadCreationModes(CLITestBase):
                     ["download", "hello/weblate/cs", "--output", str(destination)]
                 )
 
-            self.assertEqual(modes_during_write, [0o600])
+            self.assertEqual(modes_during_flush, [0o600])
             self.assertEqual(stat.S_IMODE(destination.stat().st_mode), 0o644)
 
     def test_new_download_uses_normal_creation_mode(self) -> None:
@@ -537,3 +546,20 @@ class TestDownloadCreationModes(CLITestBase):
                 )
 
             self.assertEqual(temporary_modes, [0o666])
+
+    def test_new_download_survives_unsupported_chmod(self) -> None:
+        """A new download can use a private fallback when chmod is denied."""
+        if not hasattr(os, "fchmod"):
+            self.skipTest("Requires fchmod")
+        with TemporaryDirectory() as tmpdirname:
+            directory = Path(tmpdirname)
+            destination = directory / "translation.po"
+            with patch("wlc.main.os.fchmod", side_effect=OSError(errno.EPERM, "chmod")):
+                self.execute(
+                    ["download", "hello/weblate/cs", "--output", str(destination)]
+                )
+
+            self.assertTrue(destination.read_bytes())
+            self.assertEqual(list(directory.iterdir()), [destination])
+            if os.name != "nt":
+                self.assertEqual(stat.S_IMODE(destination.stat().st_mode), 0o600)
