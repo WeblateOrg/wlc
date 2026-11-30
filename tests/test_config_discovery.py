@@ -77,6 +77,7 @@ class ProjectDiscoveryTest(ProjectDiscoveryBase):
             self.assertRaises(WLCConfigurationError) as raised,
         ):
             WeblateConfig().load()
+        self.assertIn("Could not read configuration file", str(raised.exception))
         self.assertIn(str(path), str(raised.exception))
 
     def test_filename_precedence_and_nearest_file(self) -> None:
