@@ -181,13 +181,13 @@ def _download_destination_stat(path: Path) -> os.stat_result | None:
         return None
 
 
-def _open_download_temporary(path: Path) -> tuple[int, str]:
+def _open_download_temporary(path: Path, mode: int = 0o666) -> tuple[int, str]:
     """Create a short, exclusive temporary download file."""
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
     for _attempt in range(10):
         temporary_name = f".wlc-{secrets.token_hex(4)}"
         try:
-            descriptor = os.open(path.parent / temporary_name, flags, 0o600)
+            descriptor = os.open(path.parent / temporary_name, flags, mode)
         except FileExistsError:
             continue
         return descriptor, temporary_name
@@ -271,7 +271,9 @@ def _write_download_file(
             _write_existing_download_file(path, content, destination_stat)
             return
 
-    opened_descriptor, temporary_name = _open_download_temporary(path)
+    opened_descriptor, temporary_name = _open_download_temporary(
+        path, 0o600 if destination_stat is not None else 0o666
+    )
     descriptor = opened_descriptor
     descriptor_open = True
     temporary_exists = True
