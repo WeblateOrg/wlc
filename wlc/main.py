@@ -187,7 +187,7 @@ def _open_download_temporary(path: Path) -> tuple[int, str]:
     for _attempt in range(10):
         temporary_name = f".wlc-{secrets.token_hex(4)}"
         try:
-            descriptor = os.open(path.parent / temporary_name, flags, 0o666)
+            descriptor = os.open(path.parent / temporary_name, flags, 0o600)
         except FileExistsError:
             continue
         return descriptor, temporary_name

@@ -397,3 +397,35 @@ class TestDownloadSecurity(CLITestBase):
 
             self.assertEqual("Error: replace failed\n", output)
             self.assertEqual(list(output_directory.iterdir()), [])
+
+    def test_replacement_temporary_starts_private(self) -> None:
+        """Temporary download content must not start with wider permissions."""
+        if os.name == "nt":
+            self.skipTest("POSIX file modes required")
+        with TemporaryDirectory() as tmpdirname:
+            root = Path(tmpdirname)
+            destination = root / "translation.po"
+            destination.write_bytes(b"old content")
+            destination.chmod(0o600)
+            (root / "other-link").hardlink_to(destination)
+            original_open = os.open
+            temporary_modes: list[int] = []
+
+            def record_open(
+                path: str | Path,
+                flags: int,
+                mode: int = 0o777,
+                *,
+                dir_fd: int | None = None,
+            ) -> int:
+                if Path(path).name.startswith(".wlc-"):
+                    temporary_modes.append(mode)
+                return original_open(path, flags, mode, dir_fd=dir_fd)
+
+            with patch("wlc.main.os.open", side_effect=record_open):
+                self.execute(
+                    ["download", "hello/weblate/cs", "--output", str(destination)]
+                )
+
+            self.assertEqual(temporary_modes, [0o600])
+            self.assertEqual(stat.S_IMODE(destination.stat().st_mode), 0o600)
