@@ -239,7 +239,10 @@ class WeblateConfig(_ConfigParser):
         if candidate is None:
             return None
 
-        cls._resolve_project_path(candidate, directories[-1], frozenset())
+        boundary = directories[-1]
+        if not cls._is_repository_root(boundary):
+            boundary = candidate.parent
+        cls._resolve_project_path(candidate, boundary, frozenset())
         return candidate
 
     def _restrict_project_config(self, parser: RawConfigParser) -> None:

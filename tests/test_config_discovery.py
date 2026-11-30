@@ -58,6 +58,15 @@ class ProjectDiscoveryBase(TestCase):
 class ProjectDiscoveryTest(ProjectDiscoveryBase):
     """Automatic discovery respects directory and file trust boundaries."""
 
+    def test_symlink_outside_markerless_config_directory_fails(self) -> None:
+        """Without a repository marker, a config link stays in its directory."""
+        (self.repo / ".git").rmdir()
+        external = self.root / "external.ini"
+        external.write_text(PROJECT_CONFIG)
+        self.make_symlink(self.repo / ".weblate", external)
+        with self.assertRaisesRegex(WLCConfigurationError, "Unsafe project"):
+            WeblateConfig.find_project_config()
+
     def test_filename_precedence_and_nearest_file(self) -> None:
         """The nearest file wins, with the established filename precedence."""
         for name in ("weblate.ini", ".weblate.ini", ".weblate"):
