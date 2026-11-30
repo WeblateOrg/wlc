@@ -554,6 +554,11 @@ class ObjectCommand(Command, Generic[ObjectT]):
     @staticmethod
     def check_result(result: Mapping[str, object], message: str) -> None:
         """Check result json data."""
+        if not isinstance(result, Mapping) or not isinstance(
+            result.get("result"), bool
+        ):
+            msg = "Server returned an invalid operation response."
+            raise CommandError(msg)
         if not result["result"]:
             detail = result.get("detail")
             completion = result.get("completion_message")

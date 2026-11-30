@@ -327,13 +327,24 @@ class Weblate:  # ruff: ignore[too-many-public-methods]
         except json.JSONDecodeError:
             return None
 
+        if not isinstance(response_json, dict):
+            return None
+
         # Since Weblate 5.10
-        if "errors" in response_json:
-            return ", ".join(item["detail"] for item in response_json["errors"])
+        errors = response_json.get("errors")
+        if isinstance(errors, list):
+            details = [
+                item["detail"]
+                for item in errors
+                if isinstance(item, dict) and isinstance(item.get("detail"), str)
+            ]
+            if details:
+                return ", ".join(details)
 
         # Weblate before 5.10
-        if "detail" in response_json:
-            return response_json["detail"]
+        detail = response_json.get("detail")
+        if isinstance(detail, str):
+            return detail
 
         return None
 
@@ -534,7 +545,7 @@ class Weblate:  # ruff: ignore[too-many-public-methods]
         """Perform GET request on the API."""
         return self.request("get", path, params=params)
 
-    def list_factory(
+    def list_factory(  # ruff: ignore[complex-structure]
         self,
         path: str,
         parser: type[LazyObjectT],
@@ -543,14 +554,26 @@ class Weblate:  # ruff: ignore[too-many-public-methods]
     ) -> Iterator[LazyObjectT]:
         """Iterate over parsed objects across API result pages."""
         while path is not None:
-            data = cast("JSONDict | list[JSONDict]", self.get(path, params=params))
+            data = self.get(path, params=params)
             params = None
             if isinstance(data, list):
-                for item in data:
-                    yield parser(weblate=self, **item)
+                results = data
+            elif isinstance(data, dict) and isinstance(data.get("results"), list):
+                results = cast("list[JSONValue]", data["results"])
+            else:
+                msg = "Server returned an invalid list response."
+                raise WeblateException(msg)
+            for item in results:
+                if not isinstance(item, dict):
+                    msg = "Server returned an invalid list item."
+                    raise WeblateException(msg)
+                try:
+                    yield parser(weblate=self, **cast("JSONDict", item))
+                except TypeError as error:
+                    msg = "Server returned an invalid list item."
+                    raise WeblateException(msg) from error
+            if isinstance(data, list):
                 break
-            for item in data["results"]:
-                yield parser(weblate=self, **item)
 
             next_url = data.get("next")
             if next_url is None:
@@ -567,8 +590,11 @@ class Weblate:  # ruff: ignore[too-many-public-methods]
     ) -> LazyObjectT:
         """Fetch and parse an object at the given API path."""
         _validate_object_path(path)
-        data = cast("JSONDict", self.get(f"{prefix}/{path}/"))
-        return parser(weblate=self, **data)
+        data = self.get(f"{prefix}/{path}/")
+        if not isinstance(data, dict) or not isinstance(data.get("url"), str):
+            msg = "Server returned an invalid object response."
+            raise WeblateException(msg)
+        return parser(weblate=self, **cast("JSONDict", data))
 
     def get_object(self, path: str) -> WeblateObject:
         """
