@@ -118,8 +118,8 @@ and [TLS policy tests](tests/test_insecure_ssl.py).
 
 - Server-derived project and component archive names are sanitized so they
   cannot escape the user-selected download directory.
-- CLI download writes refuse destination symlinks and non-regular files, write
-  replacement content to a private temporary file, and atomically replace the
+- CLI download writes refuse destination symlinks and non-regular files, keep
+  temporary files private while writing replacement content, and atomically replace the
   destination only after a successful write. A failed local write leaves an
   existing destination intact. Replacement does not modify other hard links,
   and checks destination changes before replacement. These protections require

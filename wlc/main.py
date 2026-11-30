@@ -205,6 +205,18 @@ def _replace_download_file(path: Path, temporary_name: str) -> None:
     (path.parent / temporary_name).replace(path)
 
 
+def _set_download_temporary_mode(descriptor: int, path: Path, mode: int) -> None:
+    """Set a temporary file's mode using its open descriptor when possible."""
+    if hasattr(os, "fchmod"):
+        try:
+            os.fchmod(descriptor, mode)
+        except NotImplementedError:
+            pass
+        else:
+            return
+    Path(path).chmod(mode)
+
+
 def _write_download_file(
     path: Path, content: bytes, *, create_directory: bool = False
 ) -> None:
@@ -230,15 +242,21 @@ def _write_download_file(
     descriptor_open = True
     temporary_exists = True
     try:
-        if destination_mode is not None and hasattr(os, "fchmod"):
-            # Preserve the replaced file's mode where supported. Some platforms
-            # expose fchmod without implementing it for every filesystem.
-            with suppress(NotImplementedError):
-                os.fchmod(descriptor, destination_mode)
+        temporary_path = path.parent / temporary_name
+        final_mode = (
+            destination_mode
+            if destination_mode is not None
+            else stat.S_IMODE(os.fstat(descriptor).st_mode)
+        )
+        if destination_stat is None:
+            # Capture the umask-derived mode, then make the empty temporary
+            # private before any downloaded bytes are written.
+            _set_download_temporary_mode(descriptor, temporary_path, 0o600)
         handle = os.fdopen(descriptor, "wb")
         descriptor_open = False
         with handle:
             handle.write(content)
+            _set_download_temporary_mode(handle.fileno(), temporary_path, final_mode)
         if destination_stat is not None:
             current_stat = _download_destination_stat(path)
             if (
