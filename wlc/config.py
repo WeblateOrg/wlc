@@ -263,6 +263,9 @@ class WeblateConfig(_ConfigParser):
         parser = _ConfigParser(delimiters=("=",))
         try:
             loaded = parser.read(path)
+        except UnicodeError:
+            msg = f"Invalid configuration file: {path} (UnicodeError)"
+            raise WLCConfigurationError(msg) from None
         except ConfigParserError as error:
             # Parser diagnostics can include credentials from the input file.
             detail = type(error).__name__
