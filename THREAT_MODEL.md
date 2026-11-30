@@ -22,8 +22,9 @@ CLI output, or downloaded files.
   variables, user configuration, explicit configuration, upload inputs, and
   user-selected output paths are trusted instructions. The operating system,
   runtime, installed package, and these trusted sources are assumed intact.
-- **Checked-out repository:** Automatic discovery loads user configuration first and
-  stops with an error if the selected file cannot be read. It then loads the
+- **Checked-out repository:** Automatic discovery loads user configuration first
+  and then project configuration, stopping with an error if either selected file
+  cannot be read. It loads the
   nearest eligible project configuration in the current directory or
   a parent, stopping at the nearest repository root. Without a repository marker,
   a selected file's directory bounds symlink resolution. On POSIX systems discovery
