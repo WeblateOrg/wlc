@@ -51,6 +51,8 @@ TERMINAL_UNICODE_CONTROL_CODEPOINTS = frozenset(
         0x180E,
         0x200B,
         *range(0x200E, 0x2010),
+        0x2028,
+        0x2029,
         *range(0x202A, 0x202F),
         *range(0x2060, 0x2070),
         0x3164,
