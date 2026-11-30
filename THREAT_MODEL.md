@@ -25,7 +25,8 @@ CLI output, or downloaded files.
 - **Checked-out repository:** Automatic discovery loads user configuration first and
   stops with an error if the selected file cannot be read. It then loads the
   nearest eligible project configuration in the current directory or
-  a parent, stopping at the nearest repository root. On POSIX systems discovery
+  a parent, stopping at the nearest repository root. Without a repository marker,
+  a selected file's directory bounds symlink resolution. On POSIX systems discovery
   also stops at directories owned by another non-root user or writable by
   everyone; discovered files must meet the same permission rules. Group-writable
   locations remain trusted. Symlink targets must stay within these discovery
