@@ -17,6 +17,7 @@ from unittest.mock import patch
 import responses
 
 from wlc import WeblateException
+from wlc.main import _open_download_temporary  # ruff: ignore[import-private-name]
 
 from .test_base import CLITestBase
 
@@ -270,11 +271,12 @@ class TestDownloadSecurity(CLITestBase):
             )
 
             self.assertNotEqual(destination.read_bytes(), b"old content")
-            self.assertEqual(destination.stat().st_ino, original_stat.st_ino)
+            if os.name != "nt":
+                self.assertNotEqual(destination.stat().st_ino, original_stat.st_ino)
             if os.name != "nt":
                 self.assertEqual(stat.S_IMODE(destination.stat().st_mode), 0o640)
 
-    def test_updates_existing_file_without_temporary_inode(self) -> None:
+    def test_existing_file_survives_temporary_creation_failure(self) -> None:
         with TemporaryDirectory() as tmpdirname:
             destination = Path(tmpdirname) / "translation.po"
             destination.write_bytes(b"old content")
@@ -283,17 +285,54 @@ class TestDownloadSecurity(CLITestBase):
                 "wlc.main._open_download_temporary",
                 side_effect=OSError(errno.ENOSPC, "No space left on device"),
             ) as open_temporary:
-                self.execute(
+                output = self.execute(
                     [
                         "download",
                         "hello/weblate/cs",
                         "--output",
                         str(destination),
-                    ]
+                    ],
+                    expected=1,
                 )
 
-            open_temporary.assert_not_called()
-            self.assertNotEqual(destination.read_bytes(), b"old content")
+            open_temporary.assert_called_once()
+            self.assertIn("No space left on device", output)
+            self.assertEqual(destination.read_bytes(), b"old content")
+
+    def test_existing_file_survives_partial_temporary_write(self) -> None:
+        with TemporaryDirectory() as tmpdirname:
+            root = Path(tmpdirname)
+            destination = root / "translation.po"
+            destination.write_bytes(b"old content")
+            original_fdopen = os.fdopen
+
+            class FailingWriter:
+                def __init__(self, descriptor: int) -> None:
+                    self.handle = original_fdopen(descriptor, "wb")
+
+                def __enter__(self) -> FailingWriter:  # ruff: ignore[non-self-return-type]
+                    return self
+
+                def __exit__(
+                    self, exc_type: object, exc_value: object, traceback: object
+                ) -> None:
+                    self.handle.close()
+
+                def write(self, data: bytes) -> None:
+                    self.handle.write(data[:4])
+                    raise OSError(errno.ENOSPC, "No space left on device")
+
+            with patch(
+                "wlc.main.os.fdopen", side_effect=lambda fd, _mode: FailingWriter(fd)
+            ):
+                output = self.execute(
+                    ["download", "hello/weblate/cs", "--output", str(destination)],
+                    expected=1,
+                )
+
+            self.assertIn("No space left on device", output)
+            self.assertEqual(destination.read_bytes(), b"old content")
+            self.assertEqual(list(root.iterdir()), [destination])
 
     def test_replaces_hard_link_without_modifying_target(self) -> None:
         with TemporaryDirectory() as tmpdirname:
@@ -313,7 +352,7 @@ class TestDownloadSecurity(CLITestBase):
             self.assertEqual(victim.read_bytes(), b"original")
             self.assertFalse(destination.samefile(victim))
 
-    def test_updates_writable_file_in_protected_directory(self) -> None:
+    def test_protected_directory_preserves_existing_file(self) -> None:
         if os.name == "nt" or not hasattr(os, "geteuid") or os.geteuid() == 0:
             self.skipTest("POSIX permissions require an unprivileged user")
 
@@ -325,18 +364,20 @@ class TestDownloadSecurity(CLITestBase):
             destination.chmod(0o600)
             output_directory.chmod(0o500)
             try:
-                self.execute(
+                output = self.execute(
                     [
                         "download",
                         "hello/weblate/cs",
                         "--output",
                         str(destination),
-                    ]
+                    ],
+                    expected=1,
                 )
             finally:
                 output_directory.chmod(0o700)
 
-            self.assertNotEqual(destination.read_bytes(), b"old content")
+            self.assertIn("Error:", output)
+            self.assertEqual(destination.read_bytes(), b"old content")
 
     def test_rejects_replaced_destination(self) -> None:
         with TemporaryDirectory() as tmpdirname:
@@ -346,24 +387,19 @@ class TestDownloadSecurity(CLITestBase):
             replacement = root / "replacement"
             replacement.write_bytes(b"replacement")
             original_destination = root / "original-destination"
-            original_open = os.open
             swapped = False
 
-            def replace_before_open(
-                path: str | Path,
-                flags: int,
-                mode: int = 0o777,
-                *,
-                dir_fd: int | None = None,
-            ) -> int:
+            def replace_before_open(path: Path, mode: int) -> tuple[int, str]:
                 nonlocal swapped
-                if Path(path).name == destination.name and not swapped:
+                if path == destination and not swapped:
                     swapped = True
                     destination.rename(original_destination)
                     replacement.rename(destination)
-                return original_open(path, flags, mode, dir_fd=dir_fd)
+                return _open_download_temporary(path, mode)
 
-            with patch("wlc.main.os.open", side_effect=replace_before_open):
+            with patch(
+                "wlc.main._open_download_temporary", side_effect=replace_before_open
+            ):
                 output = self.execute(
                     [
                         "download",
@@ -429,6 +465,10 @@ class TestDownloadSecurity(CLITestBase):
 
             self.assertEqual(temporary_modes, [0o600])
             self.assertEqual(stat.S_IMODE(destination.stat().st_mode), 0o600)
+
+
+class TestDownloadCreationModes(CLITestBase):
+    """Creation mode behavior for new download paths."""
 
     def test_new_download_uses_normal_creation_mode(self) -> None:
         """A new output file should retain umask-based permissions."""
