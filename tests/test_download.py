@@ -376,7 +376,7 @@ class TestDownloadSecurity(CLITestBase):
             finally:
                 output_directory.chmod(0o700)
 
-            self.assertIn("Error:", output)
+            self.assertIn("Permission denied", output)
             self.assertEqual(destination.read_bytes(), b"old content")
 
     def test_rejects_replaced_destination(self) -> None:
@@ -469,6 +469,49 @@ class TestDownloadSecurity(CLITestBase):
 
 class TestDownloadCreationModes(CLITestBase):
     """Creation mode behavior for new download paths."""
+
+    def test_public_destination_stays_private_until_write_finishes(self) -> None:
+        """A replacement takes public permissions only after content is written."""
+        if os.name == "nt":
+            self.skipTest("POSIX file modes required")
+        with TemporaryDirectory() as tmpdirname:
+            destination = Path(tmpdirname) / "translation.po"
+            destination.write_bytes(b"old content")
+            destination.chmod(0o644)
+            original_fdopen = os.fdopen
+            modes_during_write: list[int] = []
+
+            class ModeCheckingWriter:
+                def __init__(self, descriptor: int) -> None:
+                    self.handle = original_fdopen(descriptor, "wb")
+
+                def __enter__(self) -> ModeCheckingWriter:  # ruff: ignore[non-self-return-type]
+                    return self
+
+                def __exit__(
+                    self, exc_type: object, exc_value: object, traceback: object
+                ) -> None:
+                    self.handle.close()
+
+                def fileno(self) -> int:
+                    return self.handle.fileno()
+
+                def write(self, data: bytes) -> int:
+                    modes_during_write.append(
+                        stat.S_IMODE(os.fstat(self.handle.fileno()).st_mode)
+                    )
+                    return self.handle.write(data)
+
+            with patch(
+                "wlc.main.os.fdopen",
+                side_effect=lambda descriptor, _mode: ModeCheckingWriter(descriptor),
+            ):
+                self.execute(
+                    ["download", "hello/weblate/cs", "--output", str(destination)]
+                )
+
+            self.assertEqual(modes_during_write, [0o600])
+            self.assertEqual(stat.S_IMODE(destination.stat().st_mode), 0o644)
 
     def test_new_download_uses_normal_creation_mode(self) -> None:
         """A new output file should retain umask-based permissions."""
