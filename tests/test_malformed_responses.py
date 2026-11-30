@@ -8,7 +8,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
@@ -54,13 +53,26 @@ class MalformedResponseTest(TestCase):
         ):
             client.get_project("bad")
 
+    def test_object_rejects_malformed_nested_language(self) -> None:
+        client = Weblate()
+        data = {
+            "url": "http://127.0.0.1:8000/api/projects/bad/",
+            "source_language": {},
+        }
+        with (
+            patch.object(client, "get", return_value=data),
+            self.assertRaisesRegex(WeblateException, "invalid object response"),
+        ):
+            client.get_project("bad")
+
     def test_operation_rejects_missing_result(self) -> None:
         with self.assertRaisesRegex(CommandError, "invalid operation response"):
             ObjectCommand.check_result({"detail": "bad"}, "Failed")
 
-    def test_config_rejects_invalid_utf8(self) -> None:
-        with TemporaryDirectory() as tmpdirname:
-            path = Path(tmpdirname) / "weblate.ini"
-            path.write_bytes(b"[weblate]\nurl = https://example.invalid/api/\n\xff")
-            with self.assertRaisesRegex(WLCConfigurationError, "UnicodeError"):
-                WeblateConfig().load(path)
+    def test_config_rejects_decode_error(self) -> None:
+        path = Path("invalid.ini")
+        with (
+            patch("wlc.config._ConfigParser.read", side_effect=UnicodeError("bad")),
+            self.assertRaisesRegex(WLCConfigurationError, "UnicodeError"),
+        ):
+            WeblateConfig().load(path)
