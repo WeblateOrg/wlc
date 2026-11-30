@@ -9,7 +9,6 @@
 from __future__ import annotations
 
 import csv
-import errno
 import html
 import json
 import os
@@ -206,50 +205,6 @@ def _replace_download_file(path: Path, temporary_name: str) -> None:
     (path.parent / temporary_name).replace(path)
 
 
-def _write_existing_download_file(
-    path: Path,
-    content: bytes,
-    destination_stat: os.stat_result,
-) -> None:
-    """Safely update an existing file while preserving its inode metadata."""
-    flags = (
-        os.O_WRONLY
-        | getattr(os, "O_BINARY", 0)
-        | getattr(os, "O_NOFOLLOW", 0)
-        | getattr(os, "O_NONBLOCK", 0)
-    )
-    try:
-        opened_descriptor = os.open(path, flags)
-    except OSError as error:
-        if error.errno == errno.ELOOP:
-            msg = f"Refusing to write downloaded file through symlink: {path}"
-            raise CommandError(msg) from error
-        raise
-
-    descriptor = opened_descriptor
-    descriptor_open = True
-    try:
-        opened_stat = os.fstat(descriptor)
-        # Recheck the opened inode to catch type, hard-link, and replacement races
-        # between the initial lstat() and open().
-        if (
-            not stat.S_ISREG(opened_stat.st_mode)
-            or opened_stat.st_nlink != 1
-            or (opened_stat.st_dev, opened_stat.st_ino)
-            != (destination_stat.st_dev, destination_stat.st_ino)
-        ):
-            msg = f"Refusing to write downloaded file after destination changed: {path}"
-            raise CommandError(msg)
-        os.ftruncate(descriptor, 0)
-        handle = os.fdopen(descriptor, "wb")
-        descriptor_open = False
-        with handle:
-            handle.write(content)
-    finally:
-        if descriptor_open:
-            os.close(descriptor)
-
-
 def _write_download_file(
     path: Path, content: bytes, *, create_directory: bool = False
 ) -> None:
@@ -267,9 +222,6 @@ def _write_download_file(
             msg = f"Refusing to write downloaded file to non-regular path: {path}"
             raise CommandError(msg)
         destination_mode = stat.S_IMODE(destination_stat.st_mode)
-        if destination_stat.st_nlink == 1:
-            _write_existing_download_file(path, content, destination_stat)
-            return
 
     opened_descriptor, temporary_name = _open_download_temporary(
         path, 0o600 if destination_stat is not None else 0o666
@@ -287,6 +239,16 @@ def _write_download_file(
         descriptor_open = False
         with handle:
             handle.write(content)
+        if destination_stat is not None:
+            current_stat = _download_destination_stat(path)
+            if (
+                current_stat is None
+                or not stat.S_ISREG(current_stat.st_mode)
+                or (current_stat.st_dev, current_stat.st_ino)
+                != (destination_stat.st_dev, destination_stat.st_ino)
+            ):
+                msg = f"Refusing to write downloaded file after destination changed: {path}"
+                raise CommandError(msg)
         _replace_download_file(path, temporary_name)
         temporary_exists = False
     finally:
