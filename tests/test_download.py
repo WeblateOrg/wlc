@@ -307,10 +307,12 @@ class TestDownloadSecurity(CLITestBase):
             original_fdopen = os.fdopen
 
             class FailingWriter:
+                """Simulate a partial write to a temporary file."""
+
                 def __init__(self, descriptor: int) -> None:
                     self.handle = original_fdopen(descriptor, "wb")
 
-                def __enter__(self) -> FailingWriter:  # ruff: ignore[non-self-return-type]
+                def __enter__(self) -> object:
                     return self
 
                 def __exit__(
@@ -482,11 +484,13 @@ class TestDownloadCreationModes(CLITestBase):
             modes_during_flush: list[int] = []
 
             class ModeCheckingWriter:
+                """Observe permissions when buffered content reaches the file."""
+
                 def __init__(self, descriptor: int) -> None:
                     self.handle = original_fdopen(descriptor, "wb")
                     self.pending = bytearray()
 
-                def __enter__(self) -> ModeCheckingWriter:  # ruff: ignore[non-self-return-type]
+                def __enter__(self) -> object:
                     return self
 
                 def __exit__(
