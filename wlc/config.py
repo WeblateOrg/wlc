@@ -333,11 +333,9 @@ class WeblateConfig(_ConfigParser):
                 if project_path is not None
                 else self.find_project_config()
             )
-            if config is not None:
-                loaded = self._read_config(config, "project")
-                if not loaded and project_path is not None:
-                    msg = f"Could not read configuration file: {config.absolute()}"
-                    raise WLCConfigurationError(msg)
+            if config is not None and not self._read_config(config, "project"):
+                msg = f"Could not read configuration file: {config.absolute()}"
+                raise WLCConfigurationError(msg)
 
         if self.has_option(self.section, "key"):
             msg = "Using 'key' in settings is insecure, use [keys] section instead."

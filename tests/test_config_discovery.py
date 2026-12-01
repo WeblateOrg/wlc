@@ -67,6 +67,19 @@ class ProjectDiscoveryTest(ProjectDiscoveryBase):
         with self.assertRaisesRegex(WLCConfigurationError, "Unsafe project"):
             WeblateConfig.find_project_config()
 
+    def test_unreadable_discovered_project_config_fails(self) -> None:
+        """A selected project file must not silently fall back to user settings."""
+        path = self.repo / ".weblate"
+        path.write_text(PROJECT_CONFIG)
+        with (
+            patch.object(WeblateConfig, "find_config", return_value=None),
+            patch.object(WeblateConfig, "_read_config", return_value=[]),
+            self.assertRaises(WLCConfigurationError) as raised,
+        ):
+            WeblateConfig().load()
+        self.assertIn("Could not read configuration file", str(raised.exception))
+        self.assertIn(str(path), str(raised.exception))
+
     def test_filename_precedence_and_nearest_file(self) -> None:
         """The nearest file wins, with the established filename precedence."""
         for name in ("weblate.ini", ".weblate.ini", ".weblate"):
