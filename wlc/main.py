@@ -291,7 +291,7 @@ def _write_download_file(
                 _set_download_temporary_mode(
                     handle.fileno(), temporary_path, final_mode
                 )
-            except OSError:
+            except (OSError, NotImplementedError):
                 if destination_stat is not None:
                     raise
         if destination_stat is not None:

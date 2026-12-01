@@ -567,3 +567,19 @@ class TestDownloadCreationModes(CLITestBase):
             self.assertEqual(list(directory.iterdir()), [destination])
             if os.name != "nt":
                 self.assertEqual(stat.S_IMODE(destination.stat().st_mode), 0o600)
+
+    def test_new_download_survives_unimplemented_chmod(self) -> None:
+        """The private fallback remains usable when mode restoration is absent."""
+        with TemporaryDirectory() as tmpdirname:
+            directory = Path(tmpdirname)
+            destination = directory / "translation.po"
+            with patch(
+                "wlc.main._set_download_temporary_mode",
+                side_effect=NotImplementedError,
+            ):
+                self.execute(
+                    ["download", "hello/weblate/cs", "--output", str(destination)]
+                )
+
+            self.assertTrue(destination.read_bytes())
+            self.assertEqual(list(directory.iterdir()), [destination])
