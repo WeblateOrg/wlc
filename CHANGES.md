@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.4.1
+
+* Released on 1st December 2026.
+* Keep temporary download files private while writing and atomically replace
+  existing files. Failed writes leave the previous download intact. Replacing
+  an existing file requires a writable output directory and preserves permission
+  bits where supported. Other file metadata may be lost.
+* Constrain project configuration symlink targets to the directory tree rooted
+  at the configuration file's directory when no repository marker is present.
+  Report unreadable discovered project
+  configuration and invalid configuration encoding as configuration errors.
+* Report malformed API list, object, and operation responses as client errors
+  and handle unexpected error response formats.
+* Escape Unicode line and paragraph separators in interactive output and
+  neutralize additional Unicode forms of CSV formula prefixes.
+* Updated development dependencies, CI actions, and the Docker base image.
+
 ## 3.4.0
 
 * Released on 23rd November 2026.
