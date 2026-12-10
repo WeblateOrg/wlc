@@ -45,11 +45,17 @@ class WeblateConfigTestCase(TestCase):
                 self.assertEqual(WeblateConfig.find_config(), app_config)
 
     def test_find_config_xdg(self) -> None:
-        """XDG discovery wraps filenames in Path and preserves search order."""
+        """XDG discovery prefers the user directory and the legacy filename."""
         with (
             TemporaryDirectory() as tmpdirname,
-            patch("xdg.BaseDirectory.xdg_config_dirs", [tmpdirname]),
-            patch.dict(os.environ, {}, clear=True),
+            patch.dict(
+                os.environ,
+                {
+                    "XDG_CONFIG_HOME": tmpdirname,
+                    "XDG_CONFIG_DIRS": str(Path(tmpdirname) / "system"),
+                },
+                clear=True,
+            ),
         ):
             root = Path(tmpdirname)
             self.assertIsNone(WeblateConfig.find_config())
@@ -60,6 +66,61 @@ class WeblateConfigTestCase(TestCase):
             preferred.touch()
             self.assertEqual(WeblateConfig.find_config(), preferred)
 
+    def test_xdg_filename_precedes_directory(self) -> None:
+        """The legacy filename wins even when found in a later directory."""
+        with TemporaryDirectory() as tmpdirname:
+            root = Path(tmpdirname)
+            site = root / "site"
+            site.mkdir()
+            (root / "weblate.ini").touch()
+            preferred = site / "weblate"
+            preferred.touch()
+            with patch.dict(
+                os.environ,
+                {"XDG_CONFIG_HOME": str(root), "XDG_CONFIG_DIRS": str(site)},
+                clear=True,
+            ):
+                self.assertEqual(WeblateConfig.find_config(), preferred)
+
+    def test_xdg_default_home_and_site_order(self) -> None:
+        """Use ~/.config by default and search site directories in order."""
+        with TemporaryDirectory() as tmpdirname:
+            root = Path(tmpdirname)
+            user = root / ".config"
+            first = root / "first"
+            second = root / "second"
+            for directory in (user, first, second):
+                directory.mkdir()
+            first_config = first / "weblate"
+            second_config = second / "weblate"
+            first_config.touch()
+            second_config.touch()
+            with (
+                patch.dict(
+                    os.environ,
+                    {"XDG_CONFIG_DIRS": f"{first}::{second}"},
+                    clear=True,
+                ),
+                patch("wlc.config.Path.home", return_value=root),
+            ):
+                self.assertEqual(WeblateConfig.find_config(), first_config)
+                user_config = user / "weblate"
+                user_config.touch()
+                self.assertEqual(WeblateConfig.find_config(), user_config)
+
+    def test_xdg_relative_directory(self) -> None:
+        """Keep accepting relative XDG paths as pyxdg did."""
+        with TemporaryDirectory(dir=Path.cwd()) as tmpdirname:
+            relative = Path(tmpdirname).relative_to(Path.cwd())
+            config = relative / "weblate"
+            config.touch()
+            with patch.dict(
+                os.environ,
+                {"XDG_CONFIG_HOME": str(relative), "XDG_CONFIG_DIRS": str(relative)},
+                clear=True,
+            ):
+                self.assertEqual(WeblateConfig.find_config(), config)
+
     def test_xdg_directory_allows_later_config(self) -> None:
         """Search remaining XDG locations when the first candidate is a directory."""
         with TemporaryDirectory() as tmpdirname:
@@ -68,8 +129,11 @@ class WeblateConfigTestCase(TestCase):
             later.mkdir()
             (root / "weblate").mkdir()
             with (
-                patch("xdg.BaseDirectory.xdg_config_dirs", [str(root), str(later)]),
-                patch.dict(os.environ, {}, clear=True),
+                patch.dict(
+                    os.environ,
+                    {"XDG_CONFIG_HOME": str(root), "XDG_CONFIG_DIRS": str(later)},
+                    clear=True,
+                ),
             ):
                 for filename in ("weblate.ini", "weblate"):
                     with self.subTest(filename=filename):
@@ -83,8 +147,14 @@ class WeblateConfigTestCase(TestCase):
             root = Path(tmpdirname)
             (root / "weblate").mkdir()
             with (
-                patch("xdg.BaseDirectory.xdg_config_dirs", [str(root)]),
-                patch.dict(os.environ, {}, clear=True),
+                patch.dict(
+                    os.environ,
+                    {
+                        "XDG_CONFIG_HOME": str(root),
+                        "XDG_CONFIG_DIRS": str(root / "system"),
+                    },
+                    clear=True,
+                ),
                 patch.object(WeblateConfig, "find_project_config", return_value=None),
             ):
                 config = WeblateConfig()

@@ -13,11 +13,10 @@ from configparser import NoOptionError, ParsingError, RawConfigParser
 from errno import ELOOP
 from io import StringIO
 from pathlib import Path
-from typing import Literal, NoReturn, TypeAlias, cast
+from typing import TYPE_CHECKING, Literal, NoReturn, TypeAlias, cast
 
 from urllib3.exceptions import LocationParseError
 from urllib3.util import parse_url
-from xdg.BaseDirectory import load_config_paths
 
 from .const import API_URL, DEFAULT_TASK_TIMEOUT
 from .request_options import (
@@ -25,6 +24,9 @@ from .request_options import (
     validate_request_options,
     validate_task_timeout,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 __all__ = ["NoOptionError", "WLCConfigurationError", "WeblateConfig"]
 
@@ -39,6 +41,17 @@ INSECURE_ENV_VALUES = {"1", "true", "yes", "on"}
 DEFAULT_SCHEME_PORTS = {("http", 80), ("https", 443)}
 PROJECT_CONFIG_NAMES = (".weblate", ".weblate.ini", "weblate.ini")
 CHECK_PROJECT_PERMISSIONS = os.name == "posix" and hasattr(os, "geteuid")
+
+
+def _load_config_paths(filename: str) -> Iterator[Path]:
+    """Yield existing XDG configuration paths in preference order."""
+    config_home = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    config_dirs = os.environ.get("XDG_CONFIG_DIRS") or "/etc/xdg"
+    for directory in (config_home, *config_dirs.split(":")):
+        if directory:
+            path = Path(directory) / filename
+            if path.exists():
+                yield path
 
 
 class WLCConfigurationError(Exception):
@@ -105,8 +118,7 @@ class WeblateConfig(_ConfigParser):
         # Generic XDG paths
         skipped_directory = None
         for filename in ("weblate", "weblate.ini"):
-            for config in load_config_paths(filename):
-                candidate = Path(config)
+            for candidate in _load_config_paths(filename):
                 if filename == "weblate" and candidate.is_dir():
                     alternate = candidate.with_name("weblate.ini")
                     if alternate.is_file():
