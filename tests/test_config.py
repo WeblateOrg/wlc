@@ -98,15 +98,56 @@ class WeblateConfigTestCase(TestCase):
             with (
                 patch.dict(
                     os.environ,
-                    {"XDG_CONFIG_DIRS": f"{first}::{second}"},
+                    {"XDG_CONFIG_DIRS": f"{first}{os.pathsep}{os.pathsep}{second}"},
                     clear=True,
                 ),
-                patch("wlc.config.Path.home", return_value=root),
+                patch("wlc.config.os.path.expanduser", return_value=str(user)),
             ):
                 self.assertEqual(WeblateConfig.find_config(), first_config)
                 user_config = user / "weblate"
                 user_config.touch()
                 self.assertEqual(WeblateConfig.find_config(), user_config)
+
+    def test_xdg_without_resolvable_home(self) -> None:
+        """Search site configuration when the home directory cannot be resolved."""
+        with TemporaryDirectory() as tmpdirname:
+            site = Path(tmpdirname)
+            config = site / "weblate"
+            config.touch()
+            with (
+                patch.dict(os.environ, {"XDG_CONFIG_DIRS": str(site)}, clear=True),
+                patch("wlc.config.os.path.expanduser", return_value="~/.config"),
+                patch("wlc.config.Path.home", side_effect=RuntimeError("no home")),
+            ):
+                self.assertEqual(WeblateConfig.find_config(), config)
+
+    def test_xdg_unreadable_candidate_is_skipped(self) -> None:
+        """Search later locations after a candidate cannot be stat'ed."""
+        with TemporaryDirectory() as tmpdirname:
+            root = Path(tmpdirname)
+            site = root / "site"
+            site.mkdir()
+            config = site / "weblate"
+            config.touch()
+            blocked = root / "weblate"
+            real_stat = os.stat
+
+            def stat_with_denied_path(
+                path: str | os.PathLike[str], **_kwargs: object
+            ) -> os.stat_result:
+                if Path(path) == blocked:
+                    raise PermissionError(path)
+                return real_stat(path)
+
+            with (
+                patch.dict(
+                    os.environ,
+                    {"XDG_CONFIG_HOME": str(root), "XDG_CONFIG_DIRS": str(site)},
+                    clear=True,
+                ),
+                patch("wlc.config.os.stat", side_effect=stat_with_denied_path),
+            ):
+                self.assertEqual(WeblateConfig.find_config(), config)
 
     def test_xdg_relative_directory(self) -> None:
         """Keep accepting relative XDG paths as pyxdg did."""

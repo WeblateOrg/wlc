@@ -45,12 +45,15 @@ CHECK_PROJECT_PERMISSIONS = os.name == "posix" and hasattr(os, "geteuid")
 
 def _load_config_paths(filename: str) -> Iterator[Path]:
     """Yield existing XDG configuration paths in preference order."""
-    config_home = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    config_home = os.environ.get("XDG_CONFIG_HOME")
+    if not config_home:
+        # Path.expanduser raises when the home directory cannot be resolved.
+        config_home = os.path.expanduser("~/.config")  # ruff: ignore[os-path-expanduser]
     config_dirs = os.environ.get("XDG_CONFIG_DIRS") or "/etc/xdg"
-    for directory in (config_home, *config_dirs.split(":")):
+    for directory in (config_home, *config_dirs.split(os.pathsep)):
         if directory:
             path = Path(directory) / filename
-            if path.exists():
+            if os.path.exists(path):  # ruff: ignore[os-path-exists]
                 yield path
 
 
