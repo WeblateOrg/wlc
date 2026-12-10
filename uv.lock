@@ -1366,15 +1366,6 @@ wheels = [
 ]
 
 [[package]]
-name = "pyxdg"
-version = "0.28"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/b0/25/7998cd2dec731acbd438fbf91bc619603fc5188de0a9a17699a781840452/pyxdg-0.28.tar.gz", hash = "sha256:3267bb3074e934df202af2ee0868575484108581e6f3cb006af1da35395e88b4", size = 77776, upload-time = "2022-06-05T11:35:01Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/e5/8d/cf41b66a8110670e3ad03dab9b759704eeed07fa96e90fdc0357b2ba70e2/pyxdg-0.28-py2.py3-none-any.whl", hash = "sha256:bdaf595999a0178ecea4052b7f4195569c1ff4d344567bccdc12dfdf02d545ab", size = 49520, upload-time = "2022-06-05T11:34:58.832Z" },
-]
-
-[[package]]
 name = "pyyaml"
 version = "6.0.4"
 source = { registry = "https://pypi.org/simple" }
@@ -1619,15 +1610,6 @@ wheels = [
 ]
 
 [[package]]
-name = "types-pyxdg"
-version = "0.28.0.20261122"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/93/b7/49b2c59fb0ff7b80b56a84e2e85e0af0fc4c7a60fc4b713922143747c4c6/types_pyxdg-0.28.0.20261122.tar.gz", hash = "sha256:bd60d95f4c768dd618cbf9e2cc057276178db30e00cf76f297cf06817a2c4081", size = 13347, upload-time = "2026-11-22T08:58:56.243Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/f3/2f/3e999925d17d70d6237eeee7a105d5d28f70ca319d881958ae75996d5511/types_pyxdg-0.28.0.20261122-py3-none-any.whl", hash = "sha256:3a19169140b5a2def64121280f53e7a8fca29ddf060d7a2ef16cfcdd6d4f3dbf", size = 16213, upload-time = "2026-11-22T08:58:55.473Z" },
-]
-
-[[package]]
 name = "types-requests"
 version = "2.33.0.20261030"
 source = { registry = "https://pypi.org/simple" }
@@ -1695,7 +1677,6 @@ dependencies = [
     { name = "certifi" },
     { name = "idna" },
     { name = "python-dateutil" },
-    { name = "pyxdg" },
     { name = "requests" },
     { name = "urllib3" },
 ]
@@ -1711,7 +1692,6 @@ dev = [
     { name = "responses" },
     { name = "ty" },
     { name = "types-python-dateutil" },
-    { name = "types-pyxdg" },
     { name = "types-requests" },
 ]
 lint = [
@@ -1741,7 +1721,6 @@ types = [
     { name = "mypy" },
     { name = "ty" },
     { name = "types-python-dateutil" },
-    { name = "types-pyxdg" },
     { name = "types-requests" },
 ]
 
@@ -1751,7 +1730,6 @@ requires-dist = [
     { name = "certifi", specifier = ">=2026.11.20" },
     { name = "idna", specifier = ">=3.15" },
     { name = "python-dateutil" },
-    { name = "pyxdg", specifier = ">=0.26" },
     { name = "requests", specifier = ">=2.33.0" },
     { name = "urllib3", specifier = ">=2.8.0" },
 ]
@@ -1767,7 +1745,6 @@ dev = [
     { name = "responses", specifier = "==0.26.3" },
     { name = "ty", specifier = "==1.3.0" },
     { name = "types-python-dateutil", specifier = "==2.9.0.20261122" },
-    { name = "types-pyxdg", specifier = "==0.28.0.20261122" },
     { name = "types-requests", specifier = "==2.33.0.20261030" },
 ]
 lint = [
@@ -1793,7 +1770,6 @@ types = [
     { name = "mypy", specifier = "==2.4.1" },
     { name = "ty", specifier = "==1.3.0" },
     { name = "types-python-dateutil", specifier = "==2.9.0.20261122" },
-    { name = "types-pyxdg", specifier = "==0.28.0.20261122" },
     { name = "types-requests", specifier = "==2.33.0.20261030" },
 ]
 
