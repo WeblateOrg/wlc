@@ -10,7 +10,7 @@ import csv
 import html
 import json
 from argparse import Namespace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from http import HTTPStatus, client
 from io import StringIO
 from itertools import product
@@ -40,11 +40,7 @@ class JSONOutputTest(CLITestBase):
         cmd = Version(args=Namespace(), config=WeblateConfig(), stdout=output)
         cmd.print_json(
             AttributeDict(
-                {
-                    "nested": AttributeDict(
-                        {"date": datetime(2026, 1, 1, tzinfo=timezone.utc)}
-                    )
-                }
+                {"nested": AttributeDict({"date": datetime(2026, 1, 1, tzinfo=UTC)})}
             )
         )
         self.assertEqual(
@@ -104,9 +100,7 @@ class StreamingOutputTest(OutputTestBase):
             AttributeDict(
                 {
                     "name": '=Hello <&>\n"world"',
-                    "nested": AttributeDict(
-                        {"date": datetime(2026, 1, 1, tzinfo=timezone.utc)}
-                    ),
+                    "nested": AttributeDict({"date": datetime(2026, 1, 1, tzinfo=UTC)}),
                 }
             ),
             AttributeDict({"name": "Unicode: čeština", "nested": None}),

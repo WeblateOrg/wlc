@@ -12,7 +12,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 ## Build, Test, and Development Commands
 
-- `uv sync --all-extras --dev` installs the Python 3.10+ environment.
+- `uv sync --all-extras --dev` installs the Python 3.11+ environment.
 - `uv run py.test --cov=wlc tests` runs the full test suite with coverage.
 - `uv run py.test tests/test_config.py -k default_load` runs focused tests.
 - `uv run prek run --all-files` runs formatting, lint, metadata, and secret checks. Prefer it over direct Ruff; hooks supply Ruff.
@@ -21,7 +21,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 ## Coding Style & Naming Conventions
 
-Use four spaces in Python and two in YAML/TOML. Ruff targets Python 3.10. Use `snake_case` for functions/modules, `PascalCase` for classes, and uppercase constants. Add type hints, future annotations, and `TYPE_CHECKING` imports when useful. Use readable suppressions such as `# ruff: ignore[blind-except]`, not rule codes. New code is GPL-3.0-or-later; copy neighboring copyright and SPDX headers.
+Use four spaces in Python and two in YAML/TOML. Ruff targets Python 3.11. Use `snake_case` for functions/modules, `PascalCase` for classes, and uppercase constants. Add type hints, future annotations, and `TYPE_CHECKING` imports when useful. Use readable suppressions such as `# ruff: ignore[blind-except]`, not rule codes. New code is GPL-3.0-or-later; copy neighboring copyright and SPDX headers.
 
 ## Testing Guidelines
 
