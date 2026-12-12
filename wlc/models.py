@@ -511,7 +511,7 @@ class Translation(RepoObjectMixin, LazyObject):
         *,
         overwrite: bool | None = None,
         # pylint: disable-next=redefined-builtin
-        format: str | None = None,  # ruff: ignore[builtin-argument-shadowing]
+        format: str | None = None,  # ruff: ignore[builtin-parameter-shadowing]
         **kwargs: object,
     ) -> dict[str, Any]:
         """Upload a translation file to server."""

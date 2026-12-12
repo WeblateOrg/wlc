@@ -388,7 +388,7 @@ class Weblate:  # ruff: ignore[too-many-public-methods]
                     try:
                         error_string = str(error.response.json())
                     # pylint: disable-next=broad-exception-caught
-                    except Exception:  # ruff: ignore[blind-except]
+                    except Exception:  # ruff: ignore[catch-exception-or-base-exception]
                         error_string = ""
                     msg = f"HTTP error {status_code}: {reason} {error_string}"
                     raise WeblateException(msg) from error
