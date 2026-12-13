@@ -13,7 +13,7 @@ lint = [
   { include-group = "pylint" }
 ]
 pre-commit = [
-  "prek==0.6.0"
+  "prek==0.6.1"
 ]
 pylint = [
   "pylint==4.2.0"
