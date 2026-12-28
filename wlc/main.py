@@ -18,6 +18,7 @@ import sys
 from argparse import ArgumentParser, Namespace
 from collections.abc import Iterable, Mapping
 from contextlib import suppress
+from io import TextIOWrapper
 from itertools import chain
 from pathlib import Path
 from typing import TYPE_CHECKING, Generic, Protocol, TypeAlias, TypeVar, cast
@@ -1195,6 +1196,15 @@ def main(
     parser = get_parser()
     argv = sys.argv[1:] if args is None else args
     parsed_args = parser.parse_args(argv)
+
+    # Let csv.writer supply CRLF without a second newline translation on Windows.
+    if (
+        args is None
+        and stdout is None
+        and parsed_args.format == "csv"
+        and isinstance(sys.stdout, TextIOWrapper)
+    ):
+        sys.stdout.reconfigure(newline="")
 
     debug_handler: logging.Handler | None = None
     previous_wlc_level: int | None = None
