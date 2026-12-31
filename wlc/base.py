@@ -19,16 +19,16 @@ from .exceptions import WeblateException
 from .utils import require_url_string
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Mapping
+    from collections.abc import Iterator
     from types import NotImplementedType
 
-    from .client import JSONDict, JSONValue, Weblate
+    from .client import JSONDict, Weblate
 
 _MISSING = object()
 _INVALID_OBJECT = "Server returned an invalid object response."
 
 
-def _object_data(data: JSONValue) -> JSONDict:
+def _object_data(data: object) -> JSONDict:
     """Validate server data before unpacking it as model fields."""
     if not isinstance(data, dict) or "weblate" in data:
         raise WeblateException(_INVALID_OBJECT)
@@ -106,7 +106,7 @@ class LazyObject(UserDict[str, Any]):  # ruff: ignore[too-many-public-methods]
                         # The mapped model defines the nested JSON fields,
                         # including its constructor URL when present.
                         self.data[param] = self.MAPPINGS[param](
-                            self.weblate, **cast("Mapping[str, Any]", value)
+                            self.weblate, **_object_data(value)
                         )
                 elif value is not None and param in TIMESTAMPS:
                     try:
@@ -235,7 +235,7 @@ class LazyObject(UserDict[str, Any]):  # ruff: ignore[too-many-public-methods]
         """Iterate over attribute names and values."""
         # Key inspection alone must not fetch missing fields on partial objects.
         required = set(self.PARAMS) - self.OPTIONALS - self.NULLS
-        if not self._loaded and not required.issubset(self.data):
+        if not required.issubset(self.data):
             self.refresh()
         if not required.issubset(self.data):
             raise WeblateException(_INVALID_OBJECT)
