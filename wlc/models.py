@@ -9,7 +9,7 @@ from __future__ import annotations
 from contextlib import suppress
 from dataclasses import dataclass
 from http import HTTPStatus
-from typing import TYPE_CHECKING, Any, BinaryIO, ClassVar, TextIO, cast
+from typing import TYPE_CHECKING, Any, BinaryIO, ClassVar, TextIO
 from urllib.parse import urlencode
 
 from . import tasks
@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     import builtins
     from collections.abc import Iterator
 
-    from .client import JSONDict, QueryValue, RequestFiles, RequestParams, Weblate
+    from .client import QueryValue, RequestFiles, RequestParams, Weblate
 
 
 # Match the maximum category nesting depth enforced by Weblate.
@@ -205,10 +205,7 @@ class Project(RepoObjectMixin, LazyObject):
 
     def statistics(self) -> Statistics:
         """Return statistics for the project."""
-        data = cast(
-            "JSONDict", self.weblate.get(self._get_stored_url("statistics_url"))
-        )
-        return Statistics(weblate=self.weblate, **data)
+        return self._get_model(self._get_stored_url("statistics_url"), Statistics)
 
     def languages(self) -> builtins.list[LanguageStats]:
         """Return language statistics for the project."""
@@ -500,10 +497,9 @@ class Translation(RepoObjectMixin, LazyObject):
 
     def statistics(self) -> TranslationStatistics:
         """Return statistics for translation."""
-        data = cast(
-            "JSONDict", self.weblate.get(self._get_stored_url("statistics_url"))
+        return self._get_model(
+            self._get_stored_url("statistics_url"), TranslationStatistics
         )
-        return TranslationStatistics(weblate=self.weblate, **data)
 
     def changes(self) -> Iterator[Change]:
         """List changes in the translation."""

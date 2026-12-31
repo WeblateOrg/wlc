@@ -17,7 +17,9 @@ from wlc.client import Weblate
 from wlc.config import WeblateConfig, WLCConfigurationError
 from wlc.exceptions import WeblateException
 from wlc.main import CommandError, ObjectCommand
-from wlc.models import Project
+from wlc.models import Project, Translation
+
+from .test_base import CLITestBase
 
 
 class MalformedResponseTest(TestCase):
@@ -76,3 +78,99 @@ class MalformedResponseTest(TestCase):
             self.assertRaisesRegex(WLCConfigurationError, "UnicodeError"),
         ):
             WeblateConfig().load(path)
+
+
+class ModelResponseTest(CLITestBase):
+    """Malformed model responses should produce handled errors."""
+
+    def test_invalid_model_data(self) -> None:
+        client = Weblate()
+        project = Project(
+            client, "projects/p/", statistics_url="stats/", repository_url="repo/"
+        )
+        translation = Translation(
+            client, "translations/p/c/en/", statistics_url="stats/"
+        )
+        for operation in (
+            project.statistics,
+            translation.statistics,
+            project.repository,
+            project.refresh,
+        ):
+            for body in ([], None, "bad", 5, {"weblate": "bad"}, {"url": 5}):
+                with (
+                    self.subTest(operation=operation.__name__, body=body),
+                    patch.object(client, "get", return_value=body),
+                    self.assertRaisesRegex(WeblateException, "invalid object response"),
+                ):
+                    operation()
+
+    def test_incomplete_project(self) -> None:
+        client = Weblate()
+        project = Project(client, "projects/p/", slug="p")
+        with (
+            patch.object(client, "get", return_value={"url": project.url}) as get,
+            self.assertRaisesRegex(WeblateException, "invalid object response"),
+        ):
+            list(project.items())
+        get.assert_called_once()
+
+    def test_complete_project_on_refresh(self) -> None:
+        client = Weblate()
+        project = Project(client, "projects/p/", slug="p")
+        with patch.object(
+            client, "get", return_value={"web": "", "web_url": "", "name": "P"}
+        ):
+            self.assertEqual(dict(project.items())["name"], "P")
+
+    def test_invalid_cli_responses(self) -> None:
+        project = {
+            "url": "projects/p/",
+            "slug": "p",
+            "web_url": "",
+            "name": "P",
+            "statistics_url": "stats/",
+            "repository_url": "repo/",
+        }
+        for command, body in (
+            ("stats", []),
+            ("repo", []),
+            ("show", project),
+            ("show", {"url": "projects/p/"}),
+        ):
+            for output_format in ("text", "csv", "html", "json"):
+                with (
+                    self.subTest(
+                        command=command, output_format=output_format, body=body
+                    ),
+                    patch.object(
+                        Weblate,
+                        "get",
+                        side_effect=[project if command != "show" else body, body],
+                    ),
+                ):
+                    output = self.execute(
+                        ["--format", output_format, command, "p"], expected=1
+                    )
+                    self.assertIn(
+                        "Error: Server returned an invalid object response.", output
+                    )
+                    self.assertNotIn("Traceback", output)
+
+    def test_invalid_nested_refresh(self) -> None:
+        client = Weblate()
+        project = Project(client, "projects/p/")
+        with (
+            patch.object(client, "get", return_value={"source_language": {}}),
+            self.assertRaisesRegex(WeblateException, "invalid object response"),
+        ):
+            project.refresh()
+
+    def test_repository_missing_url(self) -> None:
+        client = Weblate()
+        project = Project(client, "projects/p/", repository_url="repo/")
+        with (
+            patch.object(client, "get", return_value={"needs_commit": False}),
+            self.assertRaisesRegex(WeblateException, "invalid object response"),
+        ):
+            project.repository()

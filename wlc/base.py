@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections import UserDict
 from copy import copy
 from http import HTTPStatus
-from typing import TYPE_CHECKING, Any, ClassVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, TypeVar, cast
 
 import dateutil.parser
 
@@ -22,9 +22,19 @@ if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
     from types import NotImplementedType
 
-    from .client import Weblate
+    from .client import JSONDict, JSONValue, Weblate
 
 _MISSING = object()
+_INVALID_OBJECT = "Server returned an invalid object response."
+
+
+def _object_data(data: JSONValue) -> JSONDict:
+    """Validate server data before unpacking it as model fields."""
+    if not isinstance(data, dict) or "weblate" in data:
+        raise WeblateException(_INVALID_OBJECT)
+    if "url" in data and not isinstance(data["url"], str):
+        raise WeblateException(_INVALID_OBJECT)
+    return data
 
 
 # Preserve the mapping interface alongside the lazy-loading API.
@@ -133,8 +143,11 @@ class LazyObject(UserDict[str, Any]):  # ruff: ignore[too-many-public-methods]
 
     def refresh(self) -> None:
         """Read object again from remote."""
-        data = cast("dict[str, Any]", self.weblate.get(self._url))
-        self._load_params(**data)
+        data = _object_data(self.weblate.get(self._url))
+        try:
+            self._load_params(**data)
+        except TypeError as error:
+            raise WeblateException(_INVALID_OBJECT) from error
         self._loaded = True
 
     # API fields have heterogeneous types determined by the concrete model.
@@ -212,7 +225,6 @@ class LazyObject(UserDict[str, Any]):  # ruff: ignore[too-many-public-methods]
     # The public API historically returns iterators instead of mapping views.
     def keys(self) -> Iterator[str]:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         """Return list of attributes."""
-        # There is always at least url present
         if len(self.data) <= 1:
             self.refresh()
         for param in self.PARAMS:
@@ -221,6 +233,12 @@ class LazyObject(UserDict[str, Any]):  # ruff: ignore[too-many-public-methods]
 
     def items(self) -> Iterator[tuple[str, object]]:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         """Iterate over attribute names and values."""
+        # Key inspection alone must not fetch missing fields on partial objects.
+        required = set(self.PARAMS) - self.OPTIONALS - self.NULLS
+        if not self._loaded and not required.issubset(self.data):
+            self.refresh()
+        if not required.issubset(self.data):
+            raise WeblateException(_INVALID_OBJECT)
         for key in self.keys():
             yield key, getattr(self, key)
 
@@ -274,12 +292,22 @@ class RepoMixin(LazyObject):
         return self._repository_operation("cleanup")
 
 
+_Model = TypeVar("_Model", bound=LazyObject)
+
+
 class RepoObjectMixin(RepoMixin):
     """Repository mixin."""
 
     REPOSITORY_CLASS: ClassVar[type[LazyObject]] = LazyObject
 
+    def _get_model(self, url: str, model: type[_Model]) -> _Model:
+        """Fetch a single model with its own constructor requirements."""
+        data = _object_data(self.weblate.get(url))
+        try:
+            return model(weblate=self.weblate, **data)
+        except TypeError as error:
+            raise WeblateException(_INVALID_OBJECT) from error
+
     def repository(self) -> LazyObject:
         """Return repository object."""
-        data = cast("dict[str, Any]", self.weblate.get(self._get_repo_url()))
-        return self.REPOSITORY_CLASS(weblate=self.weblate, **data)
+        return self._get_model(self._get_repo_url(), self.REPOSITORY_CLASS)

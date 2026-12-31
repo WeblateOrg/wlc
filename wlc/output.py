@@ -79,8 +79,7 @@ def csv_starts_with_formula(value: str) -> bool:
 
 def sorted_items(value: Mapping[str, object]) -> Iterator[tuple[str, object]]:
     """Sorted items iterator."""
-    for key in sorted(value.keys()):
-        yield key, value[key]
+    yield from sorted(value.items())
 
 
 class DateTimeEncoder(json.JSONEncoder):
