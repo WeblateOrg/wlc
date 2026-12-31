@@ -241,6 +241,11 @@ class Project(RepoObjectMixin, LazyObject):
         return self.slug
 
 
+def _category_depth_error() -> WeblateException:
+    msg = f"Server returned category hierarchy deeper than {_MAX_CATEGORY_DEPTH} levels"
+    return WeblateException(msg)
+
+
 class Category(LazyObject):
     """Category object returned by the Weblate API."""
 
@@ -256,6 +261,17 @@ class Category(LazyObject):
     OPTIONALS: ClassVar[set[str]] = {"id", "statistics_url"}
     MAPPINGS: ClassVar[dict[str, type[LazyObject]]] = {"project": Project}
 
+    def _load_params(self, **kwargs: object) -> None:
+        # Check inline parents before LazyObject recursively constructs them.
+        parent = kwargs.get("category")
+        depth = 1
+        while isinstance(parent, dict):
+            if depth >= _MAX_CATEGORY_DEPTH:
+                raise _category_depth_error()
+            depth += 1
+            parent = parent.get("category")
+        super()._load_params(**kwargs)
+
     def full_slug(self) -> str:
         """Return the category slug including the project and parent categories."""
         current = self
@@ -267,11 +283,7 @@ class Category(LazyObject):
                 msg = "Server returned cyclic category hierarchy"
                 raise WeblateException(msg)
             if len(seen) >= _MAX_CATEGORY_DEPTH:
-                msg = (
-                    "Server returned category hierarchy deeper than "
-                    f"{_MAX_CATEGORY_DEPTH} levels"
-                )
-                raise WeblateException(msg)
+                raise _category_depth_error()
             seen.add(parent_url)
             slugs.insert(1, parent.slug)
             current = parent
