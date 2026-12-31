@@ -7,11 +7,13 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import responses
 
 from wlc import Category, Weblate, WeblateException
 
-from .test_base import APITest
+from .test_base import APITest, CLITestBase
 
 
 class CategoryTest(APITest):
@@ -189,3 +191,56 @@ class CategoryTest(APITest):
             [call.request.url for call in responses.calls],
             [urls[2], urls[1]],
         )
+
+
+def inline_category(depth: int) -> dict[str, object]:
+    """Build nested category data without using the Python call stack."""
+    category: dict[str, object] = {"url": "categories/1/", "category": None}
+    for level in range(2, depth + 1):
+        category = {"url": f"categories/{level}/", "category": category}
+    return category
+
+
+class InlineCategoryTest(CLITestBase):
+    """Check inline category depth before constructing mapped objects."""
+
+    def test_supported_depths(self) -> None:
+        for depth in (1, 2, 3):
+            with self.subTest(depth=depth):
+                obj = Category(
+                    Weblate(),
+                    "categories/4/",
+                    category=(inline_category(depth - 1) if depth > 1 else None),
+                )
+                self.assertEqual(obj.category is None, depth == 1)
+
+    def test_mixed_parents(self) -> None:
+        obj = Category(
+            Weblate(),
+            "categories/3/",
+            category={"url": "categories/2/", "category": "categories/1/"},
+        )
+        self.assertEqual(obj.category.category.url, "categories/1/")
+        self.assertFalse(responses.calls)
+
+    def test_refresh(self) -> None:
+        client = Weblate()
+        obj = Category(client, "categories/4/")
+        with (
+            patch.object(client, "get", return_value=inline_category(4)),
+            self.assertRaisesRegex(WeblateException, "deeper than 3 levels"),
+        ):
+            obj.refresh()
+
+    def test_excessive_depth(self) -> None:
+        for depth in (4, 600):
+            data = {"url": "components/p/c/", "category": inline_category(depth)}
+            for args, body in ((["show", "p/c"], data), (["list-components"], [data])):
+                with (
+                    self.subTest(depth=depth, args=args),
+                    patch.object(Weblate, "get", return_value=body),
+                ):
+                    self.assertEqual(
+                        self.execute(args, expected=1),
+                        "Error: Server returned category hierarchy deeper than 3 levels\n",
+                    )
