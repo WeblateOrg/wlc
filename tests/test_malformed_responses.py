@@ -174,3 +174,31 @@ class ModelResponseTest(CLITestBase):
             self.assertRaisesRegex(WeblateException, "invalid object response"),
         ):
             project.repository()
+
+    def test_nested_model_rejects_non_string_url(self) -> None:
+        client = Weblate()
+        data = {
+            "url": "projects/p/",
+            "source_language": {
+                "url": 5,
+                "web_url": "",
+                "name": "English",
+                "code": "en",
+                "direction": "ltr",
+            },
+        }
+        with (
+            patch.object(client, "get", return_value=data),
+            self.assertRaisesRegex(WeblateException, "invalid object response"),
+        ):
+            client.get_project("p")
+
+    def test_reload_deleted_required_field(self) -> None:
+        client = Weblate()
+        project = Project(client, "projects/p/")
+        data = {"slug": "p", "web": "", "web_url": "", "name": "P"}
+        with patch.object(client, "get", return_value=data) as get:
+            project.refresh()
+            del project["name"]
+            self.assertEqual(dict(project.items())["name"], "P")
+            self.assertEqual(get.call_count, 2)
