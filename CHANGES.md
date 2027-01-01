@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.5.0
+
+* Released on 1st January 2027.
+* Require Python 3.11 or newer.
+* Use the Python standard library for XDG configuration discovery, removing
+  the `pyxdg` dependency. Preserve Windows drive letters in `XDG_CONFIG_DIRS`.
+* Avoid extra blank rows in CSV output on Windows.
+* Report malformed API responses as client errors during model operations,
+  including when nested objects are invalid or categories are too deeply
+  nested.
+* Reload missing required fields when iterating over model items.
+* Updated development dependencies, CI actions, and the Docker base image.
+
 ## 3.4.1
 
 * Released on 1st December 2026.
